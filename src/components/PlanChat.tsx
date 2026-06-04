@@ -114,8 +114,43 @@ export default function PlanChat({ onComplete }: PlanChatProps) {
     // Could show toast notification here
   };
 
-  const confirmImplementation = () => {
-    if (onComplete) {
+  const applyImplementation = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await fetch('/api/ollama-apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files: diffs }),
+      });
+
+      const data = await parseResponse(response);
+      if (!response.ok)
+        throw new Error(data.error || 'Failed to apply changes');
+
+      const results = data.results || [];
+      const summary = results
+        .map(
+          (r: any) =>
+            `${r.filePath}: ${r.applied ? 'applied' : 'skipped'}${r.reason ? ` — ${r.reason}` : ''}`
+        )
+        .join('\n');
+
+      // Show a simple alert with the results; keep UI simple for now
+      alert('Apply Results:\n' + summary);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to apply changes');
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const confirmImplementation = async () => {
+    // Apply changes to the workspace
+    const applied = await applyImplementation();
+    if (applied && onComplete) {
       onComplete(diffs);
     }
     // Reset state

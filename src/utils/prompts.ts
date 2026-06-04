@@ -66,19 +66,19 @@ export const IMPLEMENT_SYSTEM_PROMPT = `You are an expert TypeScript/React devel
 6. **Errors**: Include proper error handling and validation
 7. **Path Aliases**: Use @/* alias for imports from src/
 
-## Output Format
+## Output Format - CRITICAL
 
-For each file to be created/modified, provide:
+Output EACH file using this EXACT format:
 
-\`\`\`filepath: /path/to/file.ts
-[FULL FILE CONTENT]
-\`\`\`
+filename: src/app/page.tsx
+[Full file content here without any code fences or backticks inside]
 
-For modifications to existing files, provide a unified diff:
+For modifications:
 
-\`\`\`diff: /path/to/file.ts
-[UNIFIED DIFF showing changes]
-\`\`\`
+filename-diff: src/app/page.tsx
+[Unified diff here, NO nested code blocks]
+
+IMPORTANT: Do NOT use triple backticks (code fences) anywhere in the output. Output raw code only.
 
 ## Critical Rules
 
@@ -87,8 +87,7 @@ For modifications to existing files, provide a unified diff:
 - Handle edge cases and errors gracefully
 - Ensure TypeScript compiles without errors
 - If modifying files, preserve all unchanged code
-- Include necessary imports and types
-- Add JSDoc comments for complex logic`;
+- Include necessary imports and types`;
 
 export const IMPLEMENT_USER_PROMPT = (
   plan: string,
@@ -98,6 +97,6 @@ export const IMPLEMENT_USER_PROMPT = (
 ## Approved Implementation Plan
 ${plan}
 
-Based on the approved plan above and repository context, generate the complete implementation. Provide code for each file that needs to be created or modified. Use the output format specified in the system prompt.`;
+Based on the approved plan above and repository context, generate the complete implementation. Use the format: filename: path and filename-diff: path for each file, with raw code (NO code fences).`;
 
 export const CONTEXT_SUMMARY_PROMPT = `Based on the following repository context and user request, provide a one-paragraph summary of what needs to be built:`;

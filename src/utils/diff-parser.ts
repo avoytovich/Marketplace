@@ -9,39 +9,64 @@ export interface DiffFile {
 
 /**
  * Parse implementation code output to extract file diffs
- * Handles both full file content and unified diffs
+ * Handles simple format: filename: path or filename-diff: path followed by raw content
  */
 export function parseImplementationOutput(output: string): DiffFile[] {
   const files: DiffFile[] = [];
+  const lines = output.split('\n');
+  let i = 0;
 
-  // Match ```filepath: /path patterns
-  const filepathRegex = /```filepath:\s*([^\n]+)\n([\s\S]*?)```/g;
-  let match;
+  while (i < lines.length) {
+    const line = lines[i].trim();
 
-  while ((match = filepathRegex.exec(output)) !== null) {
-    const filePath = match[1].trim();
-    const content = match[2].trim();
+    // Check for filename: or filename-diff: markers
+    if (line.startsWith('filename:') || line.startsWith('filename-diff:')) {
+      const isModify = line.startsWith('filename-diff:');
+      const pathMatch = line.match(/filename(?:-diff)?:\s*(.+)/);
 
-    files.push({
-      filePath,
-      type: 'create',
-      content,
-    });
-  }
+      if (!pathMatch) {
+        i++;
+        continue;
+      }
 
-  // Match ```diff: /path patterns
-  const diffRegex = /```diff:\s*([^\n]+)\n([\s\S]*?)```/g;
+      const filePath = pathMatch[1].trim();
+      i++;
 
-  while ((match = diffRegex.exec(output)) !== null) {
-    const filePath = match[1].trim();
-    const diff = match[2].trim();
+      // Collect content until the next filename: / filename-diff: or end of output
+      const contentLines: string[] = [];
 
-    files.push({
-      filePath,
-      type: 'modify',
-      diff,
-      ...parseDiffContent(diff),
-    });
+      while (i < lines.length) {
+        const nextLine = lines[i];
+
+        // Stop at next file marker
+        if (
+          nextLine.trim().startsWith('filename:') ||
+          nextLine.trim().startsWith('filename-diff:')
+        ) {
+          break;
+        }
+
+        contentLines.push(nextLine);
+        i++;
+      }
+
+      const content = contentLines.join('\n').trim();
+
+      if (content) {
+        files.push({
+          filePath,
+          type: isModify ? 'modify' : 'create',
+          ...(isModify
+            ? { diff: content, ...parseDiffContent(content) }
+            : { content }),
+        });
+      }
+
+      // Don't increment i here since we're already at the next marker or end
+      continue;
+    }
+
+    i++;
   }
 
   return files;

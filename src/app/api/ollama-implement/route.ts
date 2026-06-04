@@ -78,8 +78,18 @@ export async function POST(request: NextRequest) {
       180000 // 3 minute timeout for implementation
     );
 
+    console.log(
+      'Raw Ollama implementation response:',
+      implementation.substring(0, 500)
+    );
+
     // Parse implementation output to extract files and diffs
     const parsedFiles = parseImplementationOutput(implementation);
+    console.log(
+      'Parsed files:',
+      parsedFiles.length,
+      parsedFiles.map((f) => f.filePath)
+    );
 
     return NextResponse.json(
       {
