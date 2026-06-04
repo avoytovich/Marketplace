@@ -16,6 +16,7 @@ export async function middleware(request: NextRequest) {
     '/api/auth/check',
     '/api/auth/signout',
     '/api/ollama-sql',
+    '/plan',
     '/',
     '/discovery',
     '/signin',
