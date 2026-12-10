@@ -1,115 +1,126 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
+import { NextRequest, NextResponse } from 'next/server';
+import { getRouteUserId } from '@/utils/route-user';
 
-export async function POST(req: NextRequest) {
+export async function GET(request: NextRequest) {
+  const userId = getRouteUserId(request);
+  if (!userId) {
+    return NextResponse.json({ message: 'Authentication required' }, { status: 401 });
+  }
+
   try {
-    const body = await req.json();
+    const sql = neon(`${process.env.DATABASE_DATABASE_URL}`);
+    const mine = request.nextUrl.searchParams.get('mine') === '1';
 
-    const { request_id, seller_id, price, estimated_time, message, portfolio_url } = body;
-
-    if (!request_id || !seller_id || !price || !estimated_time || !message) {
-      return NextResponse.json(
-        { message: 'Missing required fields' },
-        { status: 400 }
+    if (mine) {
+      const proposals = await sql.query(
+        `SELECT p.*, r.title AS request_title, r.status AS request_status,
+                u.username AS requester_name
+         FROM proposals p
+         JOIN requests r ON r.request_id = p.request_id
+         JOIN users u ON u.user_id = r.user_id
+         WHERE p.seller_id = $1
+         ORDER BY p.created_at DESC`,
+        [userId]
       );
+      return NextResponse.json(proposals);
     }
 
-    if (!process.env.DATABASE_DATABASE_URL) {
-      console.error('DATABASE_DATABASE_URL is not set');
-      return NextResponse.json(
-        { message: 'Database connection error' },
-        { status: 500 }
-      );
+    const requestId = Number(request.nextUrl.searchParams.get('request_id'));
+    if (!Number.isSafeInteger(requestId) || requestId < 1) {
+      return NextResponse.json({ message: 'A valid need_id is required' }, { status: 400 });
     }
 
-    let sql;
-    try {
-      sql = neon(`${process.env.DATABASE_DATABASE_URL}`); // Initialize the database connection
-    } catch (error) {
-      console.error('Failed to initialize database connection:', error);
-      return NextResponse.json(
-        { message: 'Database connection initialization failed' },
-        { status: 500 }
-      );
-    }
-
-    // Insert the proposal into the database
-    const result = await sql.query(
-      `INSERT INTO proposals (request_id, seller_id, price, estimated_time, message, portfolio_url, status, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'pending', NOW())
-       RETURNING *`,
-      [request_id, seller_id, price, estimated_time, message, portfolio_url]
+    const proposals = await sql.query(
+      `SELECT p.*, u.username AS provider_name
+       FROM proposals p
+       JOIN requests r ON r.request_id = p.request_id
+       JOIN users u ON u.user_id = p.seller_id
+       WHERE p.request_id = $1
+         AND (r.user_id = $2 OR p.seller_id = $2)
+       ORDER BY p.created_at ASC`,
+      [requestId, userId]
     );
-
-    if (result.length === 0) {
-      return NextResponse.json(
-        { message: 'Failed to create proposal' },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json(result[0], { status: 201 });
+    return NextResponse.json(proposals);
   } catch (error) {
-    console.error('API Error:', error);
-    return NextResponse.json(
-      { message: 'Internal Server Error' },
-      { status: 500 }
-    );
+    console.error('Failed to fetch offers:', error);
+    return NextResponse.json({ message: 'Unable to load offers' }, { status: 500 });
   }
 }
 
-export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const request_id = searchParams.get('request_id');
+export async function POST(request: NextRequest) {
+  const userId = getRouteUserId(request);
+  if (!userId) {
+    return NextResponse.json({ message: 'Authentication required' }, { status: 401 });
+  }
 
-    if (!request_id) {
+  try {
+    let body: Record<string, unknown>;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
+    }
+    const requestId = Number(body.request_id);
+    const price = Number(body.price);
+    const estimatedTime =
+      typeof body.estimated_time === 'string' ? body.estimated_time.trim() : '';
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+    const portfolioUrl =
+      typeof body.portfolio_url === 'string' && body.portfolio_url.trim()
+        ? body.portfolio_url.trim()
+        : null;
+
+    if (
+      !Number.isSafeInteger(requestId) ||
+      requestId < 1 ||
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      !estimatedTime ||
+      message.length < 10
+    ) {
       return NextResponse.json(
-        { message: 'Missing request_id parameter' },
+        { message: 'Provide a valid need, positive price, delivery estimate, and message of at least 10 characters' },
         { status: 400 }
       );
     }
 
-    if (!process.env.DATABASE_DATABASE_URL) {
-      console.error('DATABASE_DATABASE_URL is not set');
-      return NextResponse.json(
-        { message: 'Database connection error' },
-        { status: 500 }
-      );
+    if (portfolioUrl) {
+      try {
+        new URL(portfolioUrl);
+      } catch {
+        return NextResponse.json({ message: 'Portfolio URL is invalid' }, { status: 400 });
+      }
     }
 
-    let sql;
-    try {
-      sql = neon(`${process.env.DATABASE_DATABASE_URL}`); // Initialize the database connection
-    } catch (error) {
-      console.error('Failed to initialize database connection:', error);
-      return NextResponse.json(
-        { message: 'Database connection initialization failed' },
-        { status: 500 }
-      );
-    }
-
-    const userId = req.headers.get('user-id');
-
-    if (!userId) {
-      return NextResponse.json(
-        { message: 'Unauthorized access' },
-        { status: 401 }
-      );
-    }
-
-    // Fetch proposals where the user isn't the seller (don't propose for yourself) and matches the request_id
-    const result = await sql.query(
-      `SELECT * FROM proposals
-       WHERE request_id = $1 AND seller_id != $2`,
-      [request_id, userId]
+    const sql = neon(`${process.env.DATABASE_DATABASE_URL}`);
+    const rows = await sql.query(
+      `WITH eligible_need AS (
+         SELECT request_id
+         FROM requests
+         WHERE request_id = $1
+           AND status = 'open'
+           AND user_id <> $2
+         FOR UPDATE
+       )
+       INSERT INTO proposals
+         (request_id, seller_id, price, estimated_time, message, portfolio_url, status, created_at)
+       SELECT request_id, $2, $3, $4, $5, $6, 'pending', NOW()
+       FROM eligible_need
+       RETURNING *`,
+      [requestId, userId, price, estimatedTime, message, portfolioUrl]
     );
 
-    return NextResponse.json(result, { status: 200 });
+    if (!rows.length) {
+      return NextResponse.json(
+        { message: 'This need is closed, does not exist, or belongs to you' },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json(rows[0], { status: 201 });
   } catch (error) {
-    return NextResponse.json(
-      { message: 'Internal Server Error' },
-      { status: 500 }
-    );
+    console.error('Failed to submit offer:', error);
+    return NextResponse.json({ message: 'Unable to submit offer' }, { status: 500 });
   }
 }

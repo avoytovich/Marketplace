@@ -5,8 +5,8 @@ import './globals.css';
 import ClientLayout from '../components/ClientLayout';
 
 export const metadata: Metadata = {
-  title: 'Buy & Sell Platform',
-  description: 'Connect buyers with sellers seamlessly.',
+  title: 'BuySellHub | Needs and Offers',
+  description: 'Share what you need, compare offers, and choose what works for you.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

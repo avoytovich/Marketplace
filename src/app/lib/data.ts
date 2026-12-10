@@ -121,3 +121,25 @@ export async function createTransactionsTable() {
     );
   `);
 }
+
+export async function ensureMarketplaceLifecycleSchema() {
+  'use server';
+  const sql = neon(`${process.env.DATABASE_DATABASE_URL}`);
+  await sql.query(`
+    ALTER TABLE transactions
+      ADD COLUMN IF NOT EXISTS requester_id INTEGER REFERENCES users(user_id),
+      ADD COLUMN IF NOT EXISTS provider_id INTEGER REFERENCES users(user_id)
+  `);
+  await sql.query(`
+    ALTER TABLE reviews
+      ADD COLUMN IF NOT EXISTS proposal_id INTEGER REFERENCES proposals(proposal_id)
+  `);
+  await sql.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS transactions_proposal_id_unique
+      ON transactions(proposal_id)
+  `);
+  await sql.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS reviews_proposal_author_unique
+      ON reviews(proposal_id, from_user_id)
+  `);
+}

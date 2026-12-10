@@ -1,208 +1,103 @@
-import { NextResponse, NextRequest } from "next/server";
 import { neon } from '@neondatabase/serverless';
-// import Request from "../../../../models/Requests";
-// import initDB from '../../../utils/initDB';
+import { NextRequest, NextResponse } from 'next/server';
+import { getRouteUserId } from '@/utils/route-user';
 
-// Helper: Group files/proposals by request
-function groupData(rows: any[]) {
-  const requests: any[] = [];
-  const lookup: Record<number, any> = {};
-
-  for (const row of rows) {
-    if (!lookup[row.request_id]) {
-      lookup[row.request_id] = {
-        request_id: row.request_id,
-        title: row.title,
-        category: row.category,
-        budget_min: row.budget_min,
-        budget_max: row.budget_max,
-        description: row.description,
-        location: row.location,
-        status: row.status,
-        created_at: row.created_at,
-        user: {
-          user_id: row.user_id,
-          username: row.username,
-          email: row.email,
-          profile_picture: row.profile_picture,
-        },
-        files: [],
-        proposals: [],
-      };
-      requests.push(lookup[row.request_id]);
-    }
-    // Add associated files (if present)
-    if (row.file_id) {
-      lookup[row.request_id].files.push({
-        file_id: row.file_id,
-        file_url: row.file_url,
-        uploaded_at: row.uploaded_at,
-      });
-    }
-    // Add associated proposals (if present)
-    if (row.proposal_id) {
-      lookup[row.request_id].proposals.push({
-        proposal_id: row.proposal_id,
-        seller_id: row.proposal_seller_id, // alias for unambiguous join
-        price: row.proposal_price,
-        estimated_time: row.estimated_time,
-        message: row.proposal_message,
-        portfolio_url: row.portfolio_url,
-        status: row.proposal_status,
-        created_at: row.proposal_created_at,
-      });
-    }
-  }
-  return requests;
-}
-
-// 🟢 Handle GET Requests
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const sql = neon(`${process.env.DATABASE_DATABASE_URL}`);
+    const mine = request.nextUrl.searchParams.get('mine') === '1';
+    const userId = mine ? getRouteUserId(request) : null;
 
-    // JOIN requests with users, files, and proposals
-    const result = await sql.query(`
-      SELECT
-        r.*,
-        u.user_id,
-        u.username,
-        u.email,
-        u.profile_picture,
-        f.file_id,
-        f.file_url,
-        f.uploaded_at,
-        p.proposal_id,
-        p.seller_id as proposal_seller_id,
-        p.price as proposal_price,
-        p.estimated_time,
-        p.message as proposal_message,
-        p.portfolio_url,
-        p.status as proposal_status,
-        p.created_at as proposal_created_at
-      FROM requests r
-      JOIN users u ON r.user_id = u.user_id
-      LEFT JOIN files f ON f.request_id = r.request_id
-      LEFT JOIN proposals p ON p.request_id = r.request_id
-      ORDER BY r.request_id DESC
-    `);
+    if (mine && !userId) {
+      return NextResponse.json({ message: 'Authentication required' }, { status: 401 });
+    }
 
-    // Group into nested structure
-    const requests = groupData(result);
-    console.log('result rows:', result);
+    const requests = mine
+      ? await sql.query(
+          `SELECT r.*, u.username,
+             (SELECT COUNT(*) FROM proposals p
+              WHERE p.request_id = r.request_id AND p.status = 'pending')::int AS offer_count
+           FROM requests r
+           JOIN users u ON u.user_id = r.user_id
+           WHERE r.user_id = $1
+           ORDER BY r.created_at DESC`,
+          [userId]
+        )
+      : await sql.query(
+          `SELECT r.*, u.username,
+             (SELECT COUNT(*) FROM proposals p
+              WHERE p.request_id = r.request_id AND p.status = 'pending')::int AS offer_count
+           FROM requests r
+           JOIN users u ON u.user_id = r.user_id
+           WHERE r.status = 'open'
+           ORDER BY r.created_at DESC`
+        );
 
-    return NextResponse.json(requests, { status: 200 });
+    return NextResponse.json(requests);
   } catch (error) {
-    console.error("API Error:", error);
-    return NextResponse.json(
-      { message: "Internal Server Error" },
-      { status: 500 }
-    );
+    console.error('Failed to fetch needs:', error);
+    return NextResponse.json({ message: 'Unable to load needs' }, { status: 500 });
   }
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
+  const userId = getRouteUserId(request);
+  if (!userId) {
+    return NextResponse.json({ message: 'Authentication required' }, { status: 401 });
+  }
+
   try {
-    const body = await req.json();
+    let body: Record<string, unknown>;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
+    }
+    const title = typeof body.title === 'string' ? body.title.trim() : '';
+    const category = typeof body.category === 'string' ? body.category.trim() : '';
+    const description =
+      typeof body.description === 'string' ? body.description.trim() : '';
+    const location = typeof body.location === 'string' ? body.location.trim() : '';
+    const budgetMin =
+      body.budget_min == null || body.budget_min === ''
+        ? null
+        : Number(body.budget_min);
+    const budgetMax =
+      body.budget_max == null || body.budget_max === ''
+        ? null
+        : Number(body.budget_max);
 
-    // Destructure required and optional fields from the request body
-    const {
-      user_id,
-      title,
-      category,
-      budget_min,
-      budget_max,
-      description,
-      location,
-      status = 'open',
-    } = body;
-
-    // Basic validation (adjust as needed)
-    if (!user_id || !title || !category) {
+    if (!title || !category || description.length < 10) {
       return NextResponse.json(
-        { message: "Missing required fields" },
+        { message: 'Title, category, and a description of at least 10 characters are required' },
+        { status: 400 }
+      );
+    }
+    if (
+      (budgetMin !== null && (!Number.isFinite(budgetMin) || budgetMin < 0)) ||
+      (budgetMax !== null &&
+        (!Number.isInteger(budgetMax) || !Number.isFinite(budgetMax) || budgetMax < 0)) ||
+      (budgetMin !== null && !Number.isInteger(budgetMin)) ||
+      (budgetMin !== null && budgetMax !== null && budgetMin > budgetMax)
+    ) {
+      return NextResponse.json(
+        { message: 'Enter a valid budget range' },
         { status: 400 }
       );
     }
 
     const sql = neon(`${process.env.DATABASE_DATABASE_URL}`);
-
-    // Insert new request & return the new row
-    const result = await sql.query(
-      ` INSERT INTO requests ( user_id, title, category, budget_min, budget_max, description, location, status, created_at ) VALUES ( $1, $2, $3, $4, $5, $6, $7, $8, NOW() ) RETURNING * `,
-      [
-        user_id,
-        title,
-        category,
-        budget_min ?? null,     // nullable if omitted
-        budget_max ?? null,
-        description ?? null,
-        location ?? null,
-        status,
-      ]
+    const rows = await sql.query(
+      `INSERT INTO requests
+         (user_id, title, category, budget_min, budget_max, description, location, status, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', NOW())
+       RETURNING *`,
+      [userId, title, category, budgetMin, budgetMax, description, location || null]
     );
 
-    const newRequest = result[0];
-
-    return NextResponse.json(newRequest, { status: 201 });
+    return NextResponse.json(rows[0], { status: 201 });
   } catch (error) {
-    console.error("API Error:", error);
-    return NextResponse.json(
-      { message: "Internal Server Error" },
-      { status: 500 }
-    );
+    console.error('Failed to create need:', error);
+    return NextResponse.json({ message: 'Unable to create need' }, { status: 500 });
   }
 }
-
-// 🟢 Handle PUT Requests (TODO: rewrite to NEON)
-// export async function PUT(req: NextRequest) {
-//   try {
-//     await initDB();
-//     const { request_id, ...updateData } = await req.json();
-
-//     const request = await Request.findByPk(request_id);
-//     if (!request) {
-//       return NextResponse.json(
-//         { message: "Request not found" },
-//         { status: 404 }
-//       );
-//     }
-
-//     await request.update(updateData);
-//     return NextResponse.json(request, { status: 200 });
-//   } catch (error) {
-//     console.error("API Error:", error);
-//     return NextResponse.json(
-//       { message: "Internal Server Error" },
-//       { status: 500 }
-//     );
-//   }
-// }
-
-// 🟢 Handle DELETE Requests (TODO: rewrite to NEON)
-// export async function DELETE(req: NextRequest) {
-//   try {
-//     await initDB();
-//     const { request_id } = await req.json();
-
-//     const requestToDelete = await Request.findByPk(request_id);
-//     if (!requestToDelete) {
-//       return NextResponse.json(
-//         { message: "Request not found" },
-//         { status: 404 }
-//       );
-//     }
-
-//     await requestToDelete.destroy();
-//     return NextResponse.json(
-//       { message: "Request deleted successfully" },
-//       { status: 204 }
-//     );
-//   } catch (error) {
-//     console.error("API Error:", error);
-//     return NextResponse.json(
-//       { message: "Internal Server Error" },
-//       { status: 500 }
-//     );
-//   }
-// }
