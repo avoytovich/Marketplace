@@ -4,7 +4,7 @@ import { hashPassword, generateToken } from '../../../../utils/auth';
 
 export async function POST(req: Request) {
   try {
-    const { username, email, password, role = 'user' } = await req.json();
+    const { username, email, password } = await req.json();
 
     // Validate required fields
     if (!username || !email || !password) {
@@ -35,10 +35,10 @@ export async function POST(req: Request) {
     const createUserResult = await sql.query(
       `
       INSERT INTO users (username, email, password_hash, role, is_activate, created_at)
-      VALUES ($1, $2, $3, $4, true, NOW())
+      VALUES ($1, $2, $3, 'user', true, NOW())
       RETURNING user_id, username, email, role
       `,
-      [username, email, hashedPassword, role]
+      [username, email, hashedPassword]
     );
 
     const user = createUserResult[0];

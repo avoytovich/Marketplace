@@ -1,8 +1,8 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5faf6;
+  --foreground: #15392c;
 }
 
 @theme inline {
@@ -10,6 +10,32 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-slate-50: #f5faf6;
+  --color-slate-100: #e5f3e9;
+  --color-slate-200: #cbdccf;
+  --color-slate-300: #cbdccf;
+  --color-slate-500: #486252;
+  --color-slate-600: #486252;
+  --color-slate-700: #15392c;
+  --color-slate-800: #15392c;
+  --color-slate-900: #15392c;
+  --color-gray-300: #cbdccf;
+  --color-gray-500: #486252;
+  --color-gray-900: #15392c;
+  --color-blue-50: #e5f3e9;
+  --color-blue-100: #e5f3e9;
+  --color-blue-200: #cbdccf;
+  --color-blue-500: #72b78a;
+  --color-blue-600: #167a4a;
+  --color-blue-700: #167a4a;
+  --color-blue-800: #167a4a;
+  --color-blue-900: #15392c;
+  --color-blue-950: #12623c;
+  --color-indigo-800: #12623c;
+  --color-emerald-50: #e5f3e9;
+  --color-emerald-700: #167a4a;
+  --color-emerald-800: #167a4a;
+  --color-green-800: #12623c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,4 +49,16 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+input,
+textarea,
+select {
+  color: #15392c;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #486252;
+  opacity: 1;
 }

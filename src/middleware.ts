@@ -9,24 +9,29 @@ import {
 export async function middleware(request: NextRequest) {
   // List of public paths that don't require authentication
   const publicPaths = [
-    '/api/requests',
     '/api/init-tables',
     '/api/auth/signin',
     '/api/auth/signup',
     '/api/auth/check',
     '/api/auth/signout',
-    '/api/ollama-sql',
     '/',
     '/discovery',
     '/signin',
     '/signup',
+    '/needs',
+    '/activity',
   ];
 
   const path = request.nextUrl.pathname;
   console.log('Middleware - Incoming request for path:', path);
-  
-  // Check if the path is public
-  if (publicPaths.includes(path)) {
+
+  const publicRequestRead =
+    request.method === 'GET' &&
+    (path === '/api/requests' ||
+      path.startsWith('/api/requests/')) &&
+    !(path === '/api/requests' && request.nextUrl.searchParams.has('mine'));
+  const publicNeedPage = path === '/needs' || path.startsWith('/needs/');
+  if (publicPaths.includes(path) || publicRequestRead || publicNeedPage) {
     return NextResponse.next();
   }
 
