@@ -7,11 +7,17 @@
     "build": "next build",
     "start": "next start",
     "db:migrate": "npx sequelize-cli db:migrate",
-    "lint": "next lint"
+    "db:migrate:marketplace": "node scripts/apply-marketplace-migrations.js",
+    "db:seed:needs": "node --experimental-strip-types scripts/seed-example-needs.mjs",
+    "lint": "next lint",
+    "test:payments": "node --experimental-strip-types --test src/lib/payments/pricing.test.mjs src/lib/payments/adyen.test.mjs src/lib/payments/schema-readiness.test.mjs src/lib/payments/mode.test.mjs src/lib/payments/simulation.test.mjs",
+    "test:requests": "node --experimental-strip-types --test src/lib/requests/need-schema.test.mjs src/lib/requests/sample-needs.test.mjs",
+    "test:activity": "node --experimental-strip-types --test src/lib/activity/groups.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",
     "@neondatabase/serverless": "^1.0.1",
+    "@reduxjs/toolkit": "^2.16.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.9",
     "@vercel/analytics": "^1.5.0",
@@ -25,6 +31,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.56.4",
+    "react-redux": "^9.3.1",
     "sequelize": "^6.37.7",
     "sequelize-typescript": "^2.1.6",
     "zod": "^3.25.17"

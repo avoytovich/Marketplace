@@ -10,6 +10,9 @@ export async function middleware(request: NextRequest) {
   // List of public paths that don't require authentication
   const publicPaths = [
     '/api/init-tables',
+    '/api/payments/adyen/webhook',
+    '/api/cron/payment-deadlines',
+    '/api/cron/expire-needs',
     '/api/auth/signin',
     '/api/auth/signup',
     '/api/auth/check',

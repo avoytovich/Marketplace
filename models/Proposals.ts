@@ -48,7 +48,16 @@ export default class Proposal extends Model {
   declare seller: typeof User;
 
   @Column({ type: DataType.DECIMAL(10, 2) }) // Fix: Use DECIMAL for prices
-  declare price: number;
+  declare price: string;
+
+  @Column(DataType.INTEGER)
+  declare delivery_days: number | null;
+
+  @Column(DataType.TEXT)
+  declare provider_terms_version: string | null;
+
+  @Column(DataType.DATE)
+  declare provider_terms_accepted_at: Date | null;
 
   @Column(DataType.STRING)
   declare estimated_time: string;

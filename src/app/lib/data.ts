@@ -33,6 +33,17 @@ export async function createRequestsTable() {
       budget_max INTEGER,
       description TEXT,
       location TEXT,
+      reference_url TEXT,
+      quantity INTEGER CHECK (quantity IS NULL OR quantity > 0),
+      condition TEXT CHECK (
+        condition IS NULL
+        OR condition IN ('new', 'used', 'refurbished', 'not_applicable')
+      ),
+      delivery_method TEXT CHECK (
+        delivery_method IS NULL
+        OR delivery_method IN ('pickup', 'shipping', 'remote', 'flexible')
+      ),
+      needed_by DATE,
       status TEXT,
       created_at TIMESTAMP DEFAULT NOW()
     );

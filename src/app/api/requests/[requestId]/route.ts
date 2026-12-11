@@ -13,6 +13,14 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
   try {
     const sql = neon(`${process.env.DATABASE_DATABASE_URL}`);
+    await sql.query(
+      `UPDATE requests
+       SET status = 'expired'
+       WHERE request_id = $1
+         AND status = 'open'
+         AND needed_by < (NOW() AT TIME ZONE 'Europe/Warsaw')::date`,
+      [requestId]
+    );
     const rows = await sql.query(
       `SELECT r.*, u.username,
               (SELECT COUNT(*) FROM proposals p
@@ -59,6 +67,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
            JOIN transactions t ON t.proposal_id = p.proposal_id
            WHERE p.request_id = r.request_id
              AND p.status = 'accepted'
+             AND t.funding_status = 'paid_out'
              AND t.payment_status = 'completed'
          )
        RETURNING r.*`,

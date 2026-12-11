@@ -27,7 +27,7 @@ export default function Navigation() {
               </li>
               <li>
                 <Link href="/activity" className="hover:text-green-800">
-                  My activity
+                  My deals
                 </Link>
               </li>
               <li>

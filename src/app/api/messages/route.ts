@@ -18,8 +18,10 @@ export async function GET(request: NextRequest) {
       `SELECT 1
        FROM proposals p
        JOIN requests r ON r.request_id = p.request_id
+       JOIN transactions t ON t.proposal_id = p.proposal_id
        WHERE p.proposal_id = $1
          AND p.status = 'accepted'
+         AND t.funding_status <> 'legacy'
          AND (r.user_id = $2 OR p.seller_id = $2)`,
       [proposalId, userId]
     );
@@ -72,8 +74,10 @@ export async function POST(request: NextRequest) {
                 CASE WHEN r.user_id = $2 THEN p.seller_id ELSE r.user_id END AS receiver_id
          FROM proposals p
          JOIN requests r ON r.request_id = p.request_id
+         JOIN transactions t ON t.proposal_id = p.proposal_id
          WHERE p.proposal_id = $1
            AND p.status = 'accepted'
+           AND t.funding_status <> 'legacy'
            AND (r.user_id = $2 OR p.seller_id = $2)
        )
        INSERT INTO messages

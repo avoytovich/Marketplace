@@ -3,6 +3,7 @@
 import { ReactNode } from 'react';
 import Navigation from './Navigation';
 import { AuthProvider } from '../contexts/AuthContext';
+import StoreProvider from './StoreProvider';
 
 function ClientLayoutContent({ children }: { children: ReactNode }) {
   return (
@@ -21,8 +22,10 @@ function ClientLayoutContent({ children }: { children: ReactNode }) {
 
 export default function ClientLayout({ children }: { children: ReactNode }) {
   return (
-    <AuthProvider>
-      <ClientLayoutContent>{children}</ClientLayoutContent>
-    </AuthProvider>
+    <StoreProvider>
+      <AuthProvider>
+        <ClientLayoutContent>{children}</ClientLayoutContent>
+      </AuthProvider>
+    </StoreProvider>
   );
 }

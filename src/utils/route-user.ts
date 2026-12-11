@@ -7,3 +7,8 @@ export function getRouteUserId(request: NextRequest): number | null {
   const userId = Number(value);
   return Number.isSafeInteger(userId) && userId > 0 ? userId : null;
 }
+
+export function getRouteUserRole(request: NextRequest): string | null {
+  const role = request.headers.get('user-role');
+  return role && /^[a-z]+$/.test(role) ? role : null;
+}
