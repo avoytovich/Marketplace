@@ -3,6 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  formatNeedBudget,
+  formatNeededBy,
+  needConditionLabels,
+  needDeliveryLabels,
+} from '@/lib/requests/need-display';
+import type { NeedCondition, NeedDeliveryMethod } from '@/lib/requests/need-schema';
 
 interface Need {
   request_id: number;
@@ -14,19 +21,14 @@ interface Need {
   budget_max: number | null;
   description: string;
   location: string | null;
+  reference_url: string | null;
+  quantity: number | null;
+  condition: NeedCondition | null;
+  delivery_method: NeedDeliveryMethod | null;
+  needed_by: string | null;
   status: string;
   created_at: string;
   offer_count: number;
-}
-
-function formatBudget(need: Need) {
-  if (need.budget_min == null && need.budget_max == null) return 'Budget not set';
-  if (need.budget_min != null && need.budget_max != null) {
-    return `$${need.budget_min}–$${need.budget_max}`;
-  }
-  return need.budget_min != null
-    ? `From $${need.budget_min}`
-    : `Up to $${need.budget_max}`;
 }
 
 export default function NeedsPage() {
@@ -57,6 +59,14 @@ export default function NeedsPage() {
           <p className="mt-3 max-w-2xl text-slate-900">
             Find a need you can help with. Make an offer that explains your terms and why they fit.
           </p>
+          {user && (
+            <Link
+              href="/activity"
+              className="mt-3 inline-flex font-semibold text-blue-700 hover:underline"
+            >
+              Looking for a deal you already joined? Open My deals.
+            </Link>
+          )}
         </div>
         <Link
           href={user ? '/needs/new' : '/signup'}
@@ -88,8 +98,30 @@ export default function NeedsPage() {
               <h2 className="mt-4 text-xl font-semibold">{need.title}</h2>
               <p className="mt-2 line-clamp-3 flex-1 leading-6 text-slate-900">{need.description}</p>
               <div className="mt-5 space-y-1 text-sm text-slate-900">
-                <p><span className="font-medium text-slate-900">Budget:</span> {formatBudget(need)}</p>
+                <p><span className="font-medium">Budget:</span> {formatNeedBudget(need.budget_min, need.budget_max, 'Not set')}</p>
                 {need.location && <p><span className="font-medium text-slate-900">Location:</span> {need.location}</p>}
+                {need.delivery_method && (
+                  <p><span className="font-medium">Fulfillment:</span> {needDeliveryLabels[need.delivery_method]}</p>
+                )}
+                {need.quantity != null && (
+                  <p><span className="font-medium">Quantity:</span> {need.quantity}</p>
+                )}
+                {need.condition && (
+                  <p><span className="font-medium">Condition:</span> {needConditionLabels[need.condition]}</p>
+                )}
+                {need.needed_by && (
+                  <p><span className="font-medium">Needed by:</span> {formatNeededBy(need.needed_by)}</p>
+                )}
+                {need.reference_url && (
+                  <a
+                    href={need.reference_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block font-semibold text-blue-800 underline"
+                  >
+                    Open reference link
+                  </a>
+                )}
                 <p>Posted by {need.username} · {new Date(need.created_at).toLocaleDateString()}</p>
               </div>
               <Link

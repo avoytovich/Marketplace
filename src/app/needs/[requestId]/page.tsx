@@ -4,6 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  formatNeedBudget,
+  formatNeededBy,
+  needConditionLabels,
+  needDeliveryLabels,
+} from '@/lib/requests/need-display';
+import type { NeedCondition, NeedDeliveryMethod } from '@/lib/requests/need-schema';
 
 interface Need {
   request_id: number;
@@ -15,7 +22,12 @@ interface Need {
   budget_max: number | null;
   description: string;
   location: string | null;
-  status: 'open' | 'in_progress' | 'done' | 'cancelled';
+  reference_url: string | null;
+  quantity: number | null;
+  condition: NeedCondition | null;
+  delivery_method: NeedDeliveryMethod | null;
+  needed_by: string | null;
+  status: 'open' | 'in_progress' | 'done' | 'cancelled' | 'expired';
   created_at: string;
   offer_count: number;
 }
@@ -47,14 +59,19 @@ export default function NeedDetailPage() {
   }
 
   const isRequester = user?.id === need.user_id;
-  const budget =
-    need.budget_min != null && need.budget_max != null
-      ? `$${need.budget_min}–$${need.budget_max}`
-      : need.budget_min != null
-        ? `From $${need.budget_min}`
-        : need.budget_max != null
-          ? `Up to $${need.budget_max}`
-          : 'No budget specified';
+  const budget = formatNeedBudget(
+    need.budget_min,
+    need.budget_max,
+    'No budget specified'
+  );
+  const statusLabel =
+    need.status === 'in_progress'
+      ? 'Offer selected'
+      : need.status === 'done'
+        ? 'Completed'
+        : need.status === 'expired'
+          ? 'Expired'
+          : need.status;
 
   return (
     <div className="mx-auto max-w-4xl px-5 py-10">
@@ -62,16 +79,30 @@ export default function NeedDetailPage() {
       <article className="mt-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-800">{need.category}</span>
-          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${need.status === 'open' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
-            {need.status === 'in_progress' ? 'Offer selected' : need.status === 'done' ? 'Completed' : need.status}
+          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${need.status === 'open' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-800'}`}>
+            {statusLabel}
           </span>
         </div>
         <h1 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl">{need.title}</h1>
         <p className="mt-3 text-slate-900">Posted by {need.username} · {new Date(need.created_at).toLocaleDateString()}</p>
         <div className="mt-7 grid gap-4 rounded-xl bg-slate-50 p-5 sm:grid-cols-2">
           <div><p className="text-sm font-medium text-slate-900">Budget guide</p><p className="mt-1 font-semibold">{budget}</p></div>
-          <div><p className="text-sm font-medium text-slate-900">Location</p><p className="mt-1 font-semibold">{need.location || 'Flexible'}</p></div>
+          <div><p className="text-sm font-medium text-slate-900">City or region</p><p className="mt-1 font-semibold">{need.location || 'Not specified'}</p></div>
+          {need.quantity != null && <div><p className="text-sm font-medium text-slate-900">Quantity</p><p className="mt-1 font-semibold">{need.quantity}</p></div>}
+          {need.condition && <div><p className="text-sm font-medium text-slate-900">Condition</p><p className="mt-1 font-semibold">{needConditionLabels[need.condition]}</p></div>}
+          {need.delivery_method && <div><p className="text-sm font-medium text-slate-900">Delivery or fulfillment</p><p className="mt-1 font-semibold">{needDeliveryLabels[need.delivery_method]}</p></div>}
+          {need.needed_by && <div><p className="text-sm font-medium text-slate-900">Needed by</p><p className="mt-1 font-semibold">{formatNeededBy(need.needed_by)} (Warsaw time)</p></div>}
         </div>
+        {need.reference_url && (
+          <a
+            href={need.reference_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-6 inline-flex font-semibold text-blue-800 underline"
+          >
+            View photo or reference link
+          </a>
+        )}
         <section className="mt-8">
           <h2 className="text-lg font-semibold">Requirements</h2>
           <p className="mt-3 whitespace-pre-wrap leading-7 text-slate-900">{need.description}</p>

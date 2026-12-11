@@ -75,6 +75,7 @@ export async function POST(request: NextRequest) {
          AND p.status = 'accepted'
          AND r.status = 'done'
          AND r.user_id = $4
+         AND t.funding_status = 'paid_out'
          AND t.payment_status = 'completed'
        ON CONFLICT (proposal_id, from_user_id) DO NOTHING
        RETURNING *`,

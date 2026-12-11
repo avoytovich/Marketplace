@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/payment-deadlines",
+      "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/expire-needs",
+      "schedule": "15 * * * *"
+    }
+  ]
+}
