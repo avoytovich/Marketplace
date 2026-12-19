@@ -23,10 +23,55 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
   }
   if (body.status === 'accepted') {
-    return NextResponse.json(
-      { message: 'Offers can be accepted only after PSP-confirmed payment.' },
-      { status: 409 }
-    );
+    try {
+      const sql = neon(`${process.env.DATABASE_DATABASE_URL}`);
+      const rows = await sql.query(
+        `WITH selected_offer AS (
+           UPDATE proposals p
+           SET status = 'accepted'
+           FROM requests r
+           WHERE p.proposal_id = $1
+             AND p.request_id = r.request_id
+             AND r.user_id = $2
+             AND r.status = 'open'
+             AND p.status = 'pending'
+           RETURNING p.request_id
+         )
+         UPDATE proposals p
+         SET status = 'rejected'
+         FROM selected_offer s
+         WHERE p.request_id = s.request_id
+           AND p.proposal_id <> $1
+           AND p.status = 'pending'
+         RETURNING p.proposal_id`,
+        [proposalId, requesterId]
+      );
+      const accepted = await sql.query(
+        `UPDATE requests r
+         SET status = 'in_progress'
+         FROM proposals p
+         WHERE p.proposal_id = $1
+           AND p.request_id = r.request_id
+           AND r.user_id = $2
+           AND p.status = 'accepted'
+         RETURNING r.request_id`,
+        [proposalId, requesterId]
+      );
+      if (!accepted.length) {
+        return NextResponse.json(
+          { message: 'Only the requester can accept a pending offer on an open need' },
+          { status: 409 }
+        );
+      }
+      const selected = await sql.query(
+        `SELECT * FROM proposals WHERE proposal_id = $1`,
+        [proposalId]
+      );
+      return NextResponse.json(selected[0] || null);
+    } catch (error) {
+      console.error('Failed to accept offer:', error);
+      return NextResponse.json({ message: 'Unable to accept offer' }, { status: 500 });
+    }
   }
   if (body.status !== 'rejected') {
     return NextResponse.json({ message: 'Status must be rejected' }, { status: 400 });

@@ -17,12 +17,8 @@ import type { NeedCondition, NeedDeliveryMethod } from '@/lib/requests/need-sche
 
 const offerSchema = z.object({
   price: z.coerce.number().positive('Enter a price greater than zero.'),
-  delivery_days: z.coerce.number().int().positive('Enter whole calendar days.'),
   estimated_time: z.string().trim().min(1, 'Add an estimated delivery time.'),
   message: z.string().trim().min(10, 'Explain your offer in at least 10 characters.'),
-  accept_payment_terms: z.literal(true, {
-    errorMap: () => ({ message: 'Accept the per-deal payment terms to continue.' }),
-  }),
   portfolio_url: z.preprocess(
     (value) => (typeof value === 'string' && !value.trim() ? undefined : value),
     z.string().url('Enter a valid URL.').optional()
@@ -157,11 +153,6 @@ export default function MakeOfferPage() {
             <input id="price" type="number" min="0.01" step="0.01" {...register('price')} className={inputClass} placeholder="PLN" />
             {errors.price && <p className="mt-1 text-sm text-red-700">{errors.price.message}</p>}
           </div>
-            <div>
-              <label htmlFor="delivery_days" className="font-medium">Delivery period (calendar days)</label>
-              <input id="delivery_days" type="number" min="1" step="1" {...register('delivery_days')} className={inputClass} placeholder="e.g. 5" />
-              {errors.delivery_days && <p className="mt-1 text-sm text-red-700">{errors.delivery_days.message}</p>}
-            </div>
           <div>
             <label htmlFor="estimated_time" className="font-medium">Estimated delivery time</label>
             <input id="estimated_time" {...register('estimated_time')} className={inputClass} placeholder="e.g. 5 business days" />
@@ -176,22 +167,6 @@ export default function MakeOfferPage() {
             <label htmlFor="portfolio_url" className="font-medium">Portfolio link <span className="font-normal text-slate-900">(optional)</span></label>
             <input id="portfolio_url" type="url" {...register('portfolio_url')} className={inputClass} placeholder="https://" />
             {errors.portfolio_url && <p className="mt-1 text-sm text-red-700">{errors.portfolio_url.message}</p>}
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <label className="flex items-start gap-3 text-sm leading-6 text-slate-900">
-              <input
-                type="checkbox"
-                {...register('accept_payment_terms')}
-                className="mt-1"
-              />
-              <span>
-                I accept the per-deal payment terms: the requester pays the
-                offer price plus a 10% platform commission; my payout is the
-                offer price after delivery is accepted or the review period
-                ends, and refunds and disputes follow the platform rules.
-              </span>
-            </label>
-            {errors.accept_payment_terms && <p className="mt-1 text-sm text-red-700">{errors.accept_payment_terms.message}</p>}
           </div>
           <button type="submit" disabled={submitting} className="w-full rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white hover:bg-green-800 disabled:opacity-60">
             {submitting ? 'Sending offer…' : 'Send offer'}
