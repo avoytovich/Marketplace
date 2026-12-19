@@ -2,7 +2,6 @@ require('dotenv').config();
 
 const { QueryTypes, Sequelize } = require('sequelize');
 const marketplaceLifecycleMigration = require('../migrations/20261210-marketplace-lifecycle');
-const marketplacePaymentsMigration = require('../migrations/20261211-marketplace-payments');
 const requestDiscoveryFieldsMigration = require('../migrations/20261211-request-discovery-fields');
 
 const databaseUrl = process.env.DATABASE_DATABASE_URL;
@@ -27,7 +26,7 @@ async function verifyExistingApplicationSchema() {
      FROM information_schema.tables
      WHERE table_schema = 'public'
        AND table_name IN (
-         'users', 'requests', 'proposals', 'transactions', 'reviews'
+         'users', 'requests', 'proposals', 'reviews'
        )`,
     { type: QueryTypes.SELECT }
   );
@@ -36,7 +35,6 @@ async function verifyExistingApplicationSchema() {
     'users',
     'requests',
     'proposals',
-    'transactions',
     'reviews',
   ];
   const missingTables = requiredTables.filter(
@@ -69,9 +67,8 @@ async function main() {
 
     const queryInterface = sequelize.getQueryInterface();
     await marketplaceLifecycleMigration.up(queryInterface, Sequelize);
-    await marketplacePaymentsMigration.up(queryInterface, Sequelize);
     await requestDiscoveryFieldsMigration.up(queryInterface, Sequelize);
-    console.log('Marketplace lifecycle, payment, and request migrations applied.');
+    console.log('Marketplace lifecycle and request migrations applied.');
   } finally {
     await sequelize.close();
   }

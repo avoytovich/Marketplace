@@ -3,14 +3,12 @@ import { Table, Column, Model, DataType, HasMany } from "sequelize-typescript";
 // Dynamically import related models before using them
 let Request: typeof import("./Requests").default;
 let Proposal: typeof import("./Proposals").default;
-let Transaction: typeof import("./Transactions").default;
 let Message: typeof import("./Messages").default;
 let Review: typeof import("./Reviews").default;
 
 const initializeModels = async () => {
   Request = (await import("./Requests")).default;
   Proposal = (await import("./Proposals")).default;
-  Transaction = (await import("./Transactions")).default;
   Message = (await import("./Messages")).default;
   Review = (await import("./Reviews")).default;
 };
@@ -55,18 +53,6 @@ export default class User extends Model {
 
   @HasMany(() => Proposal, { foreignKey: "seller_id", as: "proposals" })
   declare proposals: (typeof Proposal)[];
-
-  @HasMany(() => Transaction, {
-    foreignKey: "buyer_id",
-    as: "transactionsAsBuyer",
-  })
-  declare transactionsAsBuyer: (typeof Transaction)[];
-
-  @HasMany(() => Transaction, {
-    foreignKey: "seller_id",
-    as: "transactionsAsSeller",
-  })
-  declare transactionsAsSeller: (typeof Transaction)[];
 
   @HasMany(() => Message, { foreignKey: "sender_id", as: "sentMessages" })
   declare sentMessages: (typeof Message)[];

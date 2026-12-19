@@ -2,7 +2,6 @@ import { neon } from '@neondatabase/serverless';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRouteUserId } from '@/utils/route-user';
 import { needSchema } from '@/lib/requests/need-schema';
-import { isMissingDatabaseSchemaError } from '@/lib/payments/schema-readiness';
 
 const requestFieldColumns = [
   'reference_url',
@@ -14,7 +13,6 @@ const requestFieldColumns = [
 
 function isMissingRequestFieldSchemaError(error: unknown) {
   if (
-    !isMissingDatabaseSchemaError(error) ||
     typeof error !== 'object' ||
     error === null ||
     !('message' in error) ||

@@ -11,13 +11,11 @@ import {
 // Dynamically import models before using them
 let Request: typeof import("./Requests").default;
 let User: typeof import("./Users").default;
-let Transaction: typeof import("./Transactions").default;
 let Message: typeof import("./Messages").default;
 
 const initializeModels = async () => {
   Request = (await import("./Requests")).default;
   User = (await import("./Users")).default;
-  Transaction = (await import("./Transactions")).default;
   Message = (await import("./Messages")).default;
 };
 
@@ -75,9 +73,6 @@ export default class Proposal extends Model {
   declare created_at: Date;
 
   // Associations with dynamically imported models
-  @HasMany(() => Transaction)
-  declare transactions: (typeof Transaction)[];
-
   @HasMany(() => Message)
   declare messages: (typeof Message)[];
 }

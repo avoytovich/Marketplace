@@ -6,7 +6,6 @@ import {
     createFilesTable,
     createReviewsTable,
     createMessagesTable,
-    createTransactionsTable,
     ensureMarketplaceLifecycleSchema,
 } from '../../lib/data';
 
@@ -17,7 +16,6 @@ export async function GET() {
   await createFilesTable();
   await createReviewsTable();
   await createMessagesTable();
-  await createTransactionsTable();
   await ensureMarketplaceLifecycleSchema();
   return NextResponse.json({ status: 'Tables created or already exists.' });
 }

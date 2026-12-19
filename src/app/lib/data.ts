@@ -116,38 +116,12 @@ export async function createMessagesTable() {
   `);
 }
 
-// Create the "transactions" table with FKs to proposals and users
-export async function createTransactionsTable() {
-  'use server';
-  const sql = neon(`${process.env.DATABASE_DATABASE_URL}`);
-  await sql.query(`
-    CREATE TABLE IF NOT EXISTS transactions (
-      transaction_id SERIAL PRIMARY KEY,
-      proposal_id INTEGER NOT NULL REFERENCES proposals(proposal_id) ON DELETE CASCADE,
-      buyer_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-      seller_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-      amount DECIMAL(10,2) NOT NULL,
-      payment_status TEXT NOT NULL, -- e.g. 'pending', 'completed', 'failed'
-      created_at TIMESTAMP DEFAULT NOW()
-    );
-  `);
-}
-
 export async function ensureMarketplaceLifecycleSchema() {
   'use server';
   const sql = neon(`${process.env.DATABASE_DATABASE_URL}`);
   await sql.query(`
-    ALTER TABLE transactions
-      ADD COLUMN IF NOT EXISTS requester_id INTEGER REFERENCES users(user_id),
-      ADD COLUMN IF NOT EXISTS provider_id INTEGER REFERENCES users(user_id)
-  `);
-  await sql.query(`
     ALTER TABLE reviews
       ADD COLUMN IF NOT EXISTS proposal_id INTEGER REFERENCES proposals(proposal_id)
-  `);
-  await sql.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS transactions_proposal_id_unique
-      ON transactions(proposal_id)
   `);
   await sql.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS reviews_proposal_author_unique

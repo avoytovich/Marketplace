@@ -64,11 +64,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
          AND EXISTS (
            SELECT 1
            FROM proposals p
-           JOIN transactions t ON t.proposal_id = p.proposal_id
            WHERE p.request_id = r.request_id
              AND p.status = 'accepted'
-             AND t.funding_status = 'paid_out'
-             AND t.payment_status = 'completed'
          )
        RETURNING r.*`,
       [requestId, userId]
@@ -76,7 +73,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     if (!rows.length) {
       return NextResponse.json(
-        { message: 'Only the requester can complete a paid, active need' },
+        { message: 'Only the requester can complete an active need with an accepted offer' },
         { status: 409 }
       );
     }

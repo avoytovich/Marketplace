@@ -70,13 +70,10 @@ export async function POST(request: NextRequest) {
        SELECT p.proposal_id, r.user_id, p.seller_id, $2, $3, NOW()
        FROM proposals p
        JOIN requests r ON r.request_id = p.request_id
-       JOIN transactions t ON t.proposal_id = p.proposal_id
        WHERE p.proposal_id = $1
          AND p.status = 'accepted'
          AND r.status = 'done'
          AND r.user_id = $4
-         AND t.funding_status = 'paid_out'
-         AND t.payment_status = 'completed'
        ON CONFLICT (proposal_id, from_user_id) DO NOTHING
        RETURNING *`,
       [proposalId, rating, comment, requesterId]
